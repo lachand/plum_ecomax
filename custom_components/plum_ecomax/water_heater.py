@@ -27,6 +27,11 @@ from .device import hdw_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
+# Home Assistant 2026.12 renamed the temperature properties and the unit attribute to
+# native_*; the old names warn and stop working in 2027.11. Older versions only know
+# the old names, so they get the same properties under those names.
+_HAS_NATIVE_TEMPERATURE = hasattr(WaterHeaterEntity, "native_current_temperature")
+
 # Commands go to a single boiler over one connection: serialize them (the driver
 # already orders I/O; this stops Home Assistant from piling up concurrent calls).
 PARALLEL_UPDATES = 1
@@ -94,7 +99,9 @@ class PlumEcomaxWaterHeater(CoordinatorEntity[PlumDataUpdateCoordinator], WaterH
     supports distinct operation modes.
     """
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    if not _HAS_NATIVE_TEMPERATURE:  # Home Assistant before the native_* names
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS  # type: ignore[misc,unused-ignore]
     _attr_precision = PRECISION_WHOLE
 
     # Supported features: Target Temperature and Operation Mode
@@ -150,7 +157,7 @@ class PlumEcomaxWaterHeater(CoordinatorEntity[PlumDataUpdateCoordinator], WaterH
         return hdw_device_info(self._entry_id)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """Returns the current water temperature.
 
         Includes checks for NaN (Not a Number) to prevent errors.
@@ -170,7 +177,7 @@ class PlumEcomaxWaterHeater(CoordinatorEntity[PlumDataUpdateCoordinator], WaterH
             return None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         """Returns the current target temperature setpoint.
 
         Returns:
@@ -268,3 +275,8 @@ class PlumEcomaxWaterHeater(CoordinatorEntity[PlumDataUpdateCoordinator], WaterH
             await self.coordinator.async_set_value(self._mode_slug, target_val)
         else:
             _LOGGER.error("Unknown or unsupported DHW mode: %s", operation_mode)
+
+
+if not _HAS_NATIVE_TEMPERATURE:
+    for _name in ("current_temperature", "target_temperature"):
+        setattr(PlumEcomaxWaterHeater, _name, getattr(PlumEcomaxWaterHeater, f"native_{_name}"))
