@@ -24,6 +24,11 @@ from .device import circuit_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
+# Home Assistant 2026.12 renamed the temperature properties and the unit attribute to
+# native_*; the old names warn and stop working in 2027.11. Older versions only know
+# the old names, so they get the same properties under those names.
+_HAS_NATIVE_TEMPERATURE = hasattr(ClimateEntity, "native_current_temperature")
+
 # Commands go to a single boiler over one connection: serialize them (the driver
 # already orders I/O; this stops Home Assistant from piling up concurrent calls).
 PARALLEL_UPDATES = 1
@@ -77,7 +82,9 @@ class PlumEcomaxClimate(CoordinatorEntity[PlumDataUpdateCoordinator], ClimateEnt
     """
 
     _attr_has_entity_name = True
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    if not _HAS_NATIVE_TEMPERATURE:  # Home Assistant before the native_* names
+        _attr_temperature_unit = UnitOfTemperature.CELSIUS  # type: ignore[misc,unused-ignore]
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
 
@@ -143,7 +150,7 @@ class PlumEcomaxClimate(CoordinatorEntity[PlumDataUpdateCoordinator], ClimateEnt
         return 0.5
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         """Returns the current temperature.
 
         Returns:
@@ -152,7 +159,7 @@ class PlumEcomaxClimate(CoordinatorEntity[PlumDataUpdateCoordinator], ClimateEnt
         return self._as_temp(self.coordinator.data.get(self._current_slug))
 
     @property
-    def target_temperature(self) -> float:
+    def native_target_temperature(self) -> float:
         """Returns the temperature we try to reach.
 
         Returns:
@@ -226,3 +233,8 @@ class PlumEcomaxClimate(CoordinatorEntity[PlumDataUpdateCoordinator], ClimateEnt
             await self.async_set_hvac_mode(HVACMode.HEAT)
 
         await self.coordinator.async_set_value(self._target_slug, temp)
+
+
+if not _HAS_NATIVE_TEMPERATURE:
+    for _name in ("current_temperature", "target_temperature"):
+        setattr(PlumEcomaxClimate, _name, getattr(PlumEcomaxClimate, f"native_{_name}"))
