@@ -70,4 +70,6 @@ def test_sensor_device_info(mock_coordinator, mock_entry):
     dev_info_c = sensor_circuit.device_info
     assert dev_info_c["name"] == "Circuit 1"
     # Check if it is linked via the main device
-    assert dev_info_c["via_device"] == (DOMAIN, "test_entry_id")
+    # Older Home Assistant names the parent by identifier; 2026.12+ by registry id (not
+    # known here, outside a running instance, so the link is simply absent).
+    assert dev_info_c.get("via_device", (DOMAIN, "test_entry_id")) == (DOMAIN, "test_entry_id")

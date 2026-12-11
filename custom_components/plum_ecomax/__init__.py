@@ -17,7 +17,12 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import CONF_UPDATE_INTERVAL, DEFAULT_PORT, DOMAIN, SERIAL_SLUG, UPDATE_INTERVAL
 from .coordinator import PlumDataUpdateCoordinator
-from .device import async_remove_stale_devices, is_stale_device, normalise_serial
+from .device import (
+    async_remove_stale_devices,
+    is_stale_device,
+    normalise_serial,
+    register_boiler_device,
+)
 from .plum_device import DEVICE_MAP_PATH, PlumDevice
 from .schedule import async_register_services as async_register_schedule_service
 from .snapshot import async_remove_snapshot
@@ -121,6 +126,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlumConfigEntry) -> bool
     _adopt_serial_unique_id(hass, entry, coordinator)
     async_register_solar_dump_stop(hass, entry, coordinator)
 
+    register_boiler_device(hass, entry, normalise_serial(coordinator.data.get(SERIAL_SLUG)))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_remove_stale_devices(hass, entry)
     return True

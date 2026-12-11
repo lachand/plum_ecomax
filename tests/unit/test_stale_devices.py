@@ -88,7 +88,7 @@ def test_remove_stale_devices_only_detaches_the_stale_ones():
     ):
         device_module.async_remove_stale_devices(MagicMock(), entry)
 
-    registry.async_update_device.assert_called_once_with(old.id, remove_config_entry_id=ENTRY_ID)
+    registry.async_remove_device.assert_called_once_with(old.id)
 
 
 async def test_ui_delete_is_allowed_only_for_stale_devices():

@@ -41,6 +41,17 @@ async def test_entry_loads_with_its_devices_and_entities(hass):
     assert len(er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)) > 40
 
 
+async def test_the_other_devices_hang_under_the_boiler(hass):
+    entry = await _setup(hass)
+
+    registry = dr.async_get(hass)
+    devices = {d.name: d for d in dr.async_entries_for_config_entry(registry, entry.entry_id)}
+    boiler = devices["Plum EcoMAX Boiler"]
+    assert devices["DHW"].via_device_id == boiler.id
+    assert devices["Circuit 2"].via_device_id == boiler.id
+    assert boiler.via_device_id is None
+
+
 async def test_entity_ids_do_not_repeat_the_device_name(hass):
     entry = await _setup(hass)
     ids = {
